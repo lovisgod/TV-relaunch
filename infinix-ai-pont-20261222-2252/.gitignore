@@ -1,0 +1,19 @@
+# macOS
+.DS_Store
+
+# Sensitive device backups & logs (contain Wi-Fi SSIDs, IPs, Android IDs, settings dumps)
+backups/
+logs/
+
+# Screenshots containing personal account email or Wi-Fi SSID
+screenshots/02_initial_settings.png
+
+# Android / Gradle build outputs & local machine paths
+launcher/local.properties
+launcher/.gradle/
+launcher/build/
+launcher/app/build/
+launcher/.idea/
+*.iml
+*.keystore
+*.jks
