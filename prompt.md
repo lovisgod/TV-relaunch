@@ -15,8 +15,8 @@ The project has TWO main objectives:
    - Dynamic app-colored ambient top glow (zero real-time blur, smooth 60fps).
    - Thin modern clock & date (**Outfit** font, SIL OFL) + top-bar **Weather Forecast** (Open-Meteo, cached 3h, zero API key, zero continuous polling).
    - **Daily Confession** auto-generated card (daily rotating affirmations for long life, wealth, and becoming a better human — 100% offline).
-   - Top-right frosted-glass pills: **All Apps**, **Inputs** (via public `TvInputManager`), **Wi-Fi**, and **Settings**.
-   - Signature 5-slot frosted-glass **Top Shelf Dock** (Netflix, YouTube, Spotify, Prime Video, Live TV — customizable via long-press OK) + peeking **All Apps** grid below.
+   - Top-right frosted-glass pills: **All Apps** (opens a full-screen 5-column App Library overlay; press Back to close), **Inputs** (via public `TvInputManager`), **Wi-Fi**, and **Settings**.
+   - Signature 5-slot frosted-glass **Top Shelf Dock** (Netflix, YouTube, Spotify, Prime Video, Live TV — customizable via long-press OK inside All Apps) on a clean, uncluttered home screen (no extra helper subtitle text under the hero title).
    - Bundled ultra-lightweight OLED-black minimalist clock screensaver (**Aura Minimal Clock** `DreamService`) to replace heavy Google Ambient Mode (`com.google.android.backdrop`).
 
 ---

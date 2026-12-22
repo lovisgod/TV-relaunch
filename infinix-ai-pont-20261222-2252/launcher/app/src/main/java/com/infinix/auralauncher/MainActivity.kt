@@ -22,7 +22,6 @@ import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -41,11 +40,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gridAdapter: AppGridAdapter
 
     private lateinit var ambientGlow: View
-    private lateinit var mainScroll: ScrollView
+    private lateinit var homeContent: View
+    private lateinit var allAppsOverlay: View
     private lateinit var tvGreeting: TextView
     private lateinit var tvDate: TextView
     private lateinit var tvHeroTitle: TextView
-    private lateinit var tvHeroSubtitle: TextView
     private lateinit var tvDailyConfession: TextView
     private lateinit var weatherBlock: View
     private lateinit var tvWeatherPrimary: TextView
@@ -55,7 +54,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pillWifi: LinearLayout
     private lateinit var pillSettings: LinearLayout
     private lateinit var labelWifi: TextView
-    private lateinit var allAppsHeader: View
     private lateinit var rvApps: RecyclerView
     private lateinit var dockHighlight: View
     private lateinit var dockItemsRow: LinearLayout
@@ -65,6 +63,7 @@ class MainActivity : AppCompatActivity() {
     private var dockApps: List<AppEntry> = emptyList()
     private var lastFocusedDockIdx = 0
     private var initialFocusApplied = false
+    private var isAllAppsOpen = false
     private var currentGlowColor = Color.parseColor("#3B1016")
     private var glowAnimator: ValueAnimator? = null
 
@@ -74,6 +73,7 @@ class MainActivity : AppCompatActivity() {
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             updateGreetingAndDate()
+            updateDailyConfession()
         }
     }
 
@@ -92,11 +92,11 @@ class MainActivity : AppCompatActivity() {
         lastFocusedDockIdx = repo.getLastFocusedDockIndex()
 
         ambientGlow = findViewById(R.id.ambientGlow)
-        mainScroll = findViewById(R.id.mainScroll)
+        homeContent = findViewById(R.id.homeContent)
+        allAppsOverlay = findViewById(R.id.allAppsOverlay)
         tvGreeting = findViewById(R.id.tvGreeting)
         tvDate = findViewById(R.id.tvDate)
         tvHeroTitle = findViewById(R.id.tvHeroTitle)
-        tvHeroSubtitle = findViewById(R.id.tvHeroSubtitle)
         tvDailyConfession = findViewById(R.id.tvDailyConfession)
         weatherBlock = findViewById(R.id.weatherBlock)
         tvWeatherPrimary = findViewById(R.id.tvWeatherPrimary)
@@ -106,7 +106,6 @@ class MainActivity : AppCompatActivity() {
         pillWifi = findViewById(R.id.pillWifi)
         pillSettings = findViewById(R.id.pillSettings)
         labelWifi = findViewById(R.id.labelWifi)
-        allAppsHeader = findViewById(R.id.allAppsHeader)
         rvApps = findViewById(R.id.rvApps)
         dockHighlight = findViewById(R.id.dockHighlight)
         dockItemsRow = findViewById(R.id.dockItemsRow)
@@ -208,10 +207,7 @@ class MainActivity : AppCompatActivity() {
                 val fgColor = ContextCompat.getColor(this, if (hasFocus) R.color.text_dark else R.color.text_primary)
                 icon.setColorFilter(fgColor)
                 label.setTextColor(fgColor)
-                if (hasFocus) {
-                    hideDockHighlight()
-                    mainScroll.smoothScrollTo(0, 0)
-                }
+                if (hasFocus) hideDockHighlight()
             }
             pill.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
@@ -221,17 +217,36 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        pillAllApps.setOnClickListener { openAllAppsSection() }
+        pillAllApps.setOnClickListener { openAllAppsDrawer() }
         pillInputs.setOnClickListener { showInputsDialog() }
         pillWifi.setOnClickListener { openWifiSettings() }
         pillSettings.setOnClickListener { openTvSettings() }
     }
 
-    private fun openAllAppsSection() {
-        mainScroll.smoothScrollTo(0, allAppsHeader.top)
+    private fun openAllAppsDrawer() {
+        if (isAllAppsOpen) return
+        isAllAppsOpen = true
+        allAppsOverlay.alpha = 0f
+        allAppsOverlay.visibility = View.VISIBLE
+        allAppsOverlay.animate().alpha(1f).setDuration(160L).setInterpolator(interpolator).start()
+        rvApps.scrollToPosition(0)
         rvApps.post {
-            rvApps.getChildAt(0)?.requestFocus()
+            rvApps.findViewHolderForAdapterPosition(0)?.itemView?.requestFocus()
+                ?: rvApps.getChildAt(0)?.requestFocus()
         }
+    }
+
+    private fun closeAllAppsDrawer() {
+        if (!isAllAppsOpen) return
+        isAllAppsOpen = false
+        allAppsOverlay.animate()
+            .alpha(0f)
+            .setDuration(140L)
+            .withEndAction {
+                allAppsOverlay.visibility = View.GONE
+                focusDockSlot(lastFocusedDockIdx)
+            }
+            .start()
     }
 
     private fun updateDailyConfession() {
@@ -269,11 +284,7 @@ class MainActivity : AppCompatActivity() {
             spanCount = spanCount,
             onAppClick = { launchApp(it) },
             onAppLongClick = { showPinToDockDialog(it) },
-            onMoveUpFromTopRow = {
-                mainScroll.smoothScrollTo(0, 0)
-                focusDockSlot(lastFocusedDockIdx)
-                true
-            },
+            onMoveUpFromTopRow = { false },
             onMoveDownFromBottomRow = { false }
         )
         rvApps.adapter = gridAdapter
@@ -288,14 +299,11 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val dock = repo.getDockApps(loaded)
-            val dockPkgs = dock.map { it.packageName }.toSet()
-            // Keep library uncluttered: show remaining apps first, or full list for easy access
-            val libraryApps = loaded.filterNot { it.packageName in dockPkgs } + loaded.filter { it.packageName in dockPkgs }
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 allApps = loaded
                 dockApps = dock
-                gridAdapter.submitList(libraryApps)
+                gridAdapter.submitList(loaded)
                 renderDock(dock)
                 if (!initialFocusApplied) {
                     initialFocusApplied = true
@@ -310,7 +318,7 @@ class MainActivity : AppCompatActivity() {
         dockViews.clear()
 
         val dp = resources.displayMetrics.density
-        val tileH = (82 * dp).toInt()
+        val tileH = (86 * dp).toInt()
         val marginH = (8 * dp).toInt()
         val radiusPx = 16f * dp
 
@@ -368,10 +376,8 @@ class MainActivity : AppCompatActivity() {
                 if (hasFocus) {
                     lastFocusedDockIdx = index
                     repo.saveLastFocusedDockIndex(index)
-                    mainScroll.smoothScrollTo(0, 0)
                     animateDockHighlightTo(v)
                     tvHeroTitle.text = entry.label
-                    tvHeroSubtitle.text = "Press OK to open  ·  Down for all apps"
                     animateAmbientGlowTo(accentColorForPackage(entry.packageName))
                 } else {
                     dockItemsRow.post {
@@ -390,10 +396,8 @@ class MainActivity : AppCompatActivity() {
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
-                        if (rvApps.childCount > 0) {
-                            rvApps.getChildAt(0)?.requestFocus()
-                            true
-                        } else false
+                        openAllAppsDrawer()
+                        true
                     }
                     KeyEvent.KEYCODE_DPAD_LEFT -> {
                         if (index > 0) {
@@ -417,6 +421,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun animateDockHighlightTo(targetView: View) {
+        if (targetView.width == 0 || targetView.height == 0) {
+            targetView.post { animateDockHighlightTo(targetView) }
+            return
+        }
         val dp = resources.displayMetrics.density
         val extra = (10 * dp).toInt()
         val lp = dockHighlight.layoutParams
@@ -658,7 +666,10 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        mainScroll.smoothScrollTo(0, 0)
+        if (isAllAppsOpen) {
+            closeAllAppsDrawer()
+            return
+        }
         if (dockViews.none { it.hasFocus() }) {
             focusDockSlot(lastFocusedDockIdx)
         }

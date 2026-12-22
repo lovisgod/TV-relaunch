@@ -2,15 +2,15 @@
 
 A lightweight, native Kotlin Android TV launcher (**Aura Home**, 799 KB release APK), an ultra-lightweight OLED-black clock screensaver (**Aura Minimal Clock**), and a safe, fully reversible debloating & optimisation workflow built for low-RAM Android TVs (tested on **Infinix AI PONT** / Changhong / MediaTek `m5621`, Android 11, 1 GB RAM, 4.2 GB `/data`, 720p).
 
-![Aura Home — Netflix Hero](screenshots/15_v2_appletv_hero_netflix.png)
-![Aura Home — Spotify Hero](screenshots/16_v2_appletv_hero_spotify.png)
+![Aura Home — Clean Apple TV 4K Home](screenshots/22_final_home_clean.png)
+![Aura Home — Full-Screen All Apps Drawer](screenshots/23_final_allapps_fullscreen.png)
 
 ---
 
 ## Key Features
 - **Apple TV 4K Top Shelf Experience**: Open cinematic top hero stage with a smooth, zero-blur dynamic ambient top glow matching the focused app (crimson for Netflix/YouTube, emerald for Spotify, sapphire for Prime Video, slate for Live TV).
 - **Signature Frosted-Glass Top Shelf Dock**: 5 customizable favourite slots with animated translucent focus highlight, lift/scale transition, and last-focused slot memory.
-- **Clean Peeking App Library**: All installed Android TV (`LEANBACK_LAUNCHER`) and user-installed apps discovered dynamically (Android 11 `<queries>`), cached in an `LruCache`, tucked cleanly below the Top Shelf until you press Down.
+- **Full-Screen All Apps Drawer**: Dedicated **All Apps** pill in the top-right bar (or pressing Down from the dock) opens a full-screen 5-column App Library overlay of all installed Android TV (`LEANBACK_LAUNCHER`) and user-installed apps, cached in an `LruCache`. Press **Back** to close cleanly.
 - **Top-Bar Weather Forecast**: Lightweight Open-Meteo weather summary (`temperature`, condition, city, daily high/low) cached for 3 hours — zero API key and zero continuous polling.
 - **Daily Confession Card**: Deterministic, 100% offline daily rotating affirmation focused on long life, wealth, and becoming a better human.
 - **Top-Right Pill Controls**:
@@ -158,7 +158,7 @@ Only after Step 5 works cleanly on your TV:
 ---
 
 ## Using & Customizing Aura Home
-- **Customize Top Shelf Dock**: Navigate down to **All Apps**, highlight any app, **long-press OK** (or press **Menu**), and choose Slot 1–5.
+- **Customize Top Shelf Dock**: Open **All Apps**, highlight any app, **long-press OK** (or press **Menu**), and choose Slot 1–5.
 - **Change App Ambient Glow Colors**: Edit `accentColorForPackage()` in `launcher/app/src/main/java/com/infinix/auralauncher/MainActivity.kt`.
 - **Change Grid Columns**: Edit `spanCount` in `MainActivity.kt` (default `5`).
 - **Rebuild & Upgrade In-Place**: Run `./scripts/build-launcher.sh && ./scripts/install-launcher.sh <TV_IP>:5555` (preserves your saved dock preferences).
