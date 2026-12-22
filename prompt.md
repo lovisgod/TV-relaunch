@@ -17,7 +17,7 @@ The project has TWO main objectives:
    - **Daily Confession** auto-generated card (daily rotating affirmations for long life, wealth, and becoming a better human — 100% offline).
    - Top-right frosted-glass pills: **All Apps** (opens a full-screen 5-column App Library overlay; press Back to close), **Inputs** (via public `TvInputManager`), **Wi-Fi**, and **Settings**.
    - Signature 5-slot frosted-glass **Top Shelf Dock** (Netflix, YouTube, Spotify, Prime Video, Live TV — customizable via long-press OK inside All Apps) on a clean, uncluttered home screen (no extra helper subtitle text under the hero title).
-   - Bundled ultra-lightweight OLED-black minimalist clock screensaver (**Aura Minimal Clock** `DreamService`) to replace heavy Google Ambient Mode (`com.google.android.backdrop`).
+   - **Preserve the TV's native picture presentation / photo slideshow screensaver** during idle, hibernation, or pre-sleep (keep Google Ambient Mode `com.google.android.backdrop` and any TCL art/gallery screensaver intact; do **NOT** replace or disable it).
 
 ---
 
@@ -31,6 +31,7 @@ The project has TWO main objectives:
   - Spotify (`com.spotify.tv.android`)
   - Prime Video (`com.amazon.amazonvideo.livingroom`)
   - Google Assistant (`com.google.android.katniss`) & Chromecast built-in (`com.google.android.apps.mediashell`)
+  - **Idle / hibernation picture presentation & photo slideshow screensaver** (`com.google.android.backdrop` / Google Ambient Mode and any TCL art/gallery screensaver — **DO NOT REMOVE OR DISABLE**)
 - Optional existing launcher source to reuse/adapt: `launcher/` in this repository (`com.infinix.auralauncher` — adapt package name if desired, e.g., `com.tcl.auralauncher`, and tune spacing for 1080p/4K `xhdpi` vs 720p `tvdpi`!).
 
 Do not assume any hardware specifications (RAM, CPU, storage, Android SDK 30–34, resolution/density) before measuring them live via ADB.
@@ -60,7 +61,7 @@ Before modifying anything:
 ## PART 3: SAFETY & RECOVERY RULES (MANDATORY)
 
 1. Never disable a package without first inspecting its manifest via `dumpsys package` (activities, services, receivers, `sharedUserId`, overlays, dependencies).
-2. Never disable Google Play Services (`com.google.android.gms`), Play Store (`com.android.vending`), SystemUI, TV Settings (`com.android.tv.settings`), PackageInstaller, PermissionController, or any package bound to `TvInputManagerService` (HDMI, AV, Tuner, Bluetooth remote, Dolby/PQ).
+2. Never disable Google Play Services (`com.google.android.gms`), Play Store (`com.android.vending`), SystemUI, TV Settings (`com.android.tv.settings`), PackageInstaller, PermissionController, Google Ambient Mode / photo slideshow screensaver (`com.google.android.backdrop` or any TCL idle picture presentation/gallery screensaver), or any package bound to `TvInputManagerService` (HDMI, AV, Tuner, Bluetooth remote, Dolby/PQ).
 3. Never launch factory/service/engineering apps to investigate them.
 4. Prefer reversible `pm disable-user --user 0 <pkg>` over uninstalling system packages. Verify disabled state with `pm list packages -d`.
 5. Never disable the stock Google TV launcher (`com.google.android.apps.tv.launcherx`) until **Aura Home** is installed, tested side-by-side, and verified (Netflix, YouTube, Spotify, Inputs, Settings, D-pad, Back, Weather, Daily Confession, All Apps button).
@@ -76,7 +77,7 @@ Classify all packages into Categories A–J (Essential Android, Essential TCL/So
 Pay special attention to TCL & Google TV packages (investigate via `dumpsys package` — do NOT assume all are removable!):
 - `com.google.android.apps.tv.launcherx` (Google TV Home)
 - `com.google.android.tungsten.setupwraith` (Google TV setup / fallback — be careful, check if it intercepts HOME when `launcherx` is disabled!)
-- `com.google.android.backdrop` (Google Ambient Mode — candidate to replace with `AuraDreamService`)
+- `com.google.android.backdrop` (Google Ambient Mode / idle picture presentation & photo slideshow — **MUST KEEP ENABLED**; do NOT disable or replace)
 - `com.google.android.tvrecommendations` / `com.google.android.tv.operator_tier`
 - `com.tcl.tvmanager` / `com.tcl.guard` / `com.tcl.partnercustomizer` / `com.tcl.tcast` / `com.tcl.bi` / `com.tcl.telemetry` / `com.tcl.channel` / `com.tcl.home` / `com.tcl.appmarket` / `com.tcl.versionUpdateApp` (preserve OTA updates unless approved!)
 - Any Samba TV / Anoki / ACR telemetry packages (`tv.samba.*`, `tv.anoki.*`, `com.zeasn.*`).
@@ -92,9 +93,10 @@ Offer optional zero-overhead Private DNS ad-blocking (`dns.adguard-dns.com`), no
 2. Ensure Android 12/13/14 compatibility if the TCL TV runs SDK 31–34 (e.g., `RECEIVER_NOT_EXPORTED` / `RECEIVER_EXPORTED` on `registerReceiver` if `targetSdk >= 33`, explicit `android:exported` on all manifest components, `<queries>` for `LEANBACK_LAUNCHER` and `LAUNCHER`).
 3. Build release APK (R8 minified, < 1.5 MB) and install side-by-side first.
 4. Verify via ADB screenshots & keyevents:
-   - Home hero with dynamic ambient glow, Weather Forecast at top, Daily Confession card, Top Shelf 5-app dock, **All Apps** pill + grid, **Inputs** dialog (`TvInputManager`), **Wi-Fi**, **Settings**, and **Aura Minimal Clock** screensaver.
+   - Home hero with dynamic ambient glow, Weather Forecast at top, Daily Confession card, Top Shelf 5-app dock, **All Apps** full-screen overlay, **Inputs** dialog (`TvInputManager`), **Wi-Fi**, and **Settings**.
    - Launches for Netflix, YouTube, Spotify, Prime Video.
-5. Activate `AuraDreamService` screensaver, disable `com.google.android.backdrop`, set Aura Home as default HOME (disabling `com.google.android.apps.tv.launcherx` if Google TV enforces priority override), **reboot the TV**, and verify automatic Home button + ADB + Private DNS + TV inputs.
+   - Verify the existing idle/hibernation picture presentation / photo slideshow (`screensaver_components` / `com.google.android.backdrop`) remains enabled and untouched.
+5. Set Aura Home as default HOME (disabling `com.google.android.apps.tv.launcherx` if Google TV enforces priority override) while keeping `com.google.android.backdrop` and the TV's picture slideshow screensaver untouched, **reboot the TV**, and verify automatic Home button + ADB + Private DNS + TV inputs.
 
 ---
 
