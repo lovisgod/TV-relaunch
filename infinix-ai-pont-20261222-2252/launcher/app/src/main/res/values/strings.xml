@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Aura Home</string>
     <string name="dream_name">Aura Minimal Clock</string>
+    <string name="remote_service_name">Aura Remote Keys</string>
+    <string name="remote_service_desc">Restores physical remote Settings and Channels/Guide buttons when using Aura Home.</string>
     <string name="all_apps">All Apps</string>
     <string name="inputs">Inputs</string>
     <string name="wifi">Wi-Fi</string>

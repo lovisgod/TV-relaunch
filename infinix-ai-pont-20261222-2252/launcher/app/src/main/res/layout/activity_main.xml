@@ -22,7 +22,7 @@
         android:paddingStart="46dp"
         android:paddingTop="28dp"
         android:paddingEnd="46dp"
-        android:paddingBottom="38dp">
+        android:paddingBottom="34dp">
 
         <!-- TOP BAR: Clock + Weather Forecast (left) | Frosted Glass Pills (right) -->
         <RelativeLayout
@@ -270,15 +270,17 @@
             </LinearLayout>
         </RelativeLayout>
 
-        <!-- CINEMATIC HERO STAGE: Focused App Title (left) + Daily Confession (right) -->
+        <!-- CINEMATIC HERO STAGE: Focused App Title (left) + Focusable Daily Confession Card (right) -->
         <LinearLayout
             android:id="@+id/heroStage"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
             android:gravity="bottom"
             android:orientation="horizontal"
-            android:paddingBottom="26dp">
+            android:paddingBottom="22dp">
 
             <TextView
                 android:id="@+id/tvHeroTitle"
@@ -291,39 +293,65 @@
                 android:textColor="@color/text_primary"
                 android:textSize="40sp" />
 
-            <!-- Daily Confession Card (Long Life · Wealth · Better Human) -->
+            <!-- Focusable Daily Confession Card (Click/OK opens full-screen reader & browser) -->
             <LinearLayout
                 android:id="@+id/confessionCard"
-                android:layout_width="420dp"
+                android:layout_width="475dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="24dp"
-                android:background="@drawable/bg_dock_container"
+                android:background="@drawable/bg_confession_card"
+                android:clickable="true"
+                android:focusable="true"
+                android:minHeight="148dp"
                 android:orientation="vertical"
-                android:paddingStart="18dp"
-                android:paddingTop="12dp"
-                android:paddingEnd="18dp"
-                android:paddingBottom="12dp">
+                android:paddingStart="22dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="22dp"
+                android:paddingBottom="16dp">
 
                 <TextView
+                    android:id="@+id/tvConfessionCategory"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/outfit_semibold"
-                    android:letterSpacing="0.12"
+                    android:letterSpacing="0.11"
                     android:text="DAILY CONFESSION"
-                    android:textColor="#D8C39E"
+                    android:textColor="#E2CCA4"
                     android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvConfessionTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/outfit_semibold"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17sp" />
 
                 <TextView
                     android:id="@+id/tvDailyConfession"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
+                    android:layout_marginTop="5dp"
                     android:ellipsize="end"
                     android:fontFamily="@font/outfit_regular"
-                    android:lineSpacingExtra="2dp"
-                    android:maxLines="3"
-                    android:textColor="#E6F5F5F7"
+                    android:lineSpacingExtra="3dp"
+                    android:maxLines="4"
+                    android:textColor="#D4FFFFFF"
                     android:textSize="13sp" />
+
+                <TextView
+                    android:id="@+id/tvConfessionRefs"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/outfit_medium"
+                    android:singleLine="true"
+                    android:textColor="#C8E2CCA4"
+                    android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
 
@@ -340,7 +368,6 @@
             android:paddingEnd="18dp"
             android:paddingBottom="14dp">
 
-            <!-- Animated Translucent Focus Highlight Pill -->
             <View
                 android:id="@+id/dockHighlight"
                 android:layout_width="154dp"
@@ -348,7 +375,6 @@
                 android:alpha="0"
                 android:background="@drawable/bg_dock_highlight" />
 
-            <!-- 5 Favourite Top Shelf Tiles -->
             <LinearLayout
                 android:id="@+id/dockItemsRow"
                 android:layout_width="match_parent"
@@ -360,7 +386,7 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- FULL-SCREEN ALL APPS DRAWER OVERLAY (fills 100% of screen when opened) -->
+    <!-- FULL-SCREEN ALL APPS DRAWER OVERLAY -->
     <LinearLayout
         android:id="@+id/allAppsOverlay"
         android:layout_width="match_parent"
@@ -412,5 +438,202 @@
             android:overScrollMode="never"
             android:paddingTop="6dp"
             android:paddingBottom="12dp" />
+    </LinearLayout>
+
+    <!-- FULL-SCREEN EDITORIAL CONFESSION READER & BROWSER OVERLAY -->
+    <LinearLayout
+        android:id="@+id/confessionOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#F706070D"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="68dp"
+        android:paddingTop="38dp"
+        android:paddingEnd="68dp"
+        android:paddingBottom="34dp"
+        android:visibility="gone">
+
+        <!-- Reader Header: Category + Day Index -->
+        <RelativeLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <TextView
+                android:id="@+id/tvReaderCategory"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentStart="true"
+                android:fontFamily="@font/outfit_semibold"
+                android:letterSpacing="0.14"
+                android:text="IDENTITY IN CHRIST"
+                android:textColor="#E2CCA4"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/tvReaderDay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_alignParentEnd="true"
+                android:fontFamily="@font/outfit_regular"
+                android:text="Day 1 of 365"
+                android:textColor="#80FFFFFF"
+                android:textSize="12sp" />
+        </RelativeLayout>
+
+        <!-- Reader Body -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvReaderTitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/outfit_semibold"
+                android:letterSpacing="-0.02"
+                android:textColor="@color/text_primary"
+                android:textSize="32sp" />
+
+            <TextView
+                android:id="@+id/tvReaderDeclaration"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/outfit_regular"
+                android:lineSpacingExtra="6dp"
+                android:textColor="#EBFFFFFF"
+                android:textSize="17sp" />
+
+            <TextView
+                android:id="@+id/tvReaderScriptures"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:fontFamily="@font/outfit_medium"
+                android:letterSpacing="0.03"
+                android:textColor="#E2CCA4"
+                android:textSize="13sp" />
+
+            <!-- Optional Daily Scripture from OurManna API (shown when cached/online) -->
+            <LinearLayout
+                android:id="@+id/ourMannaBox"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_dock_container"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="12dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="12dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/tvOurMannaHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/outfit_semibold"
+                    android:letterSpacing="0.1"
+                    android:text="DAILY SCRIPTURE"
+                    android:textColor="#B8E2CCA4"
+                    android:textSize="10sp" />
+
+                <TextView
+                    android:id="@+id/tvOurMannaText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/outfit_regular"
+                    android:lineSpacingExtra="2dp"
+                    android:maxLines="3"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Reader Navigation Controls -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:gravity="start|center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnConfessionPrev"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_pill_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/outfit_medium"
+                android:gravity="center"
+                android:nextFocusRight="@+id/btnConfessionToday"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="← Previous"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnConfessionToday"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pill_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/outfit_medium"
+                android:gravity="center"
+                android:nextFocusLeft="@+id/btnConfessionPrev"
+                android:nextFocusRight="@+id/btnConfessionNext"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="Today"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnConfessionNext"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pill_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/outfit_medium"
+                android:gravity="center"
+                android:nextFocusLeft="@+id/btnConfessionToday"
+                android:nextFocusRight="@+id/btnConfessionClose"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="Next →"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnConfessionClose"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginStart="10dp"
+                android:background="@drawable/bg_pill_selector"
+                android:clickable="true"
+                android:focusable="true"
+                android:fontFamily="@font/outfit_medium"
+                android:gravity="center"
+                android:nextFocusLeft="@+id/btnConfessionNext"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="Close"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

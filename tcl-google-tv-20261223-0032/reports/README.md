@@ -1,0 +1,9 @@
+# TCL Google TV Documentation Index
+
+Full DIY guide and Private DNS explanation: [../README.md](../README.md)
+
+- [OPERATIONS_REPORT.md](OPERATIONS_REPORT.md)
+- [RESTORE_GUIDE.md](RESTORE_GUIDE.md)
+- [BUILD_AND_INSTALL.md](BUILD_AND_INSTALL.md)
+- [PACKAGE_INVENTORY.md](PACKAGE_INVENTORY.md)
+- [CHANGELOG.md](CHANGELOG.md)

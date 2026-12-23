@@ -17,6 +17,7 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
@@ -40,12 +41,17 @@ class MainActivity : AppCompatActivity() {
     private lateinit var gridAdapter: AppGridAdapter
 
     private lateinit var ambientGlow: View
-    private lateinit var homeContent: View
-    private lateinit var allAppsOverlay: View
+    private lateinit var homeContent: ViewGroup
+    private lateinit var allAppsOverlay: ViewGroup
+    private lateinit var confessionOverlay: ViewGroup
+    private lateinit var confessionCard: LinearLayout
     private lateinit var tvGreeting: TextView
     private lateinit var tvDate: TextView
     private lateinit var tvHeroTitle: TextView
+    private lateinit var tvConfessionCategory: TextView
+    private lateinit var tvConfessionTitle: TextView
     private lateinit var tvDailyConfession: TextView
+    private lateinit var tvConfessionRefs: TextView
     private lateinit var weatherBlock: View
     private lateinit var tvWeatherPrimary: TextView
     private lateinit var tvWeatherDetail: TextView
@@ -58,12 +64,28 @@ class MainActivity : AppCompatActivity() {
     private lateinit var dockHighlight: View
     private lateinit var dockItemsRow: LinearLayout
 
+    // Full-screen Confession Reader views
+    private lateinit var tvReaderCategory: TextView
+    private lateinit var tvReaderDay: TextView
+    private lateinit var tvReaderTitle: TextView
+    private lateinit var tvReaderDeclaration: TextView
+    private lateinit var tvReaderScriptures: TextView
+    private lateinit var ourMannaBox: View
+    private lateinit var tvOurMannaHeader: TextView
+    private lateinit var tvOurMannaText: TextView
+    private lateinit var btnConfessionPrev: TextView
+    private lateinit var btnConfessionToday: TextView
+    private lateinit var btnConfessionNext: TextView
+    private lateinit var btnConfessionClose: TextView
+
     private val dockViews = ArrayList<View>()
     private var allApps: List<AppEntry> = emptyList()
     private var dockApps: List<AppEntry> = emptyList()
     private var lastFocusedDockIdx = 0
     private var initialFocusApplied = false
     private var isAllAppsOpen = false
+    private var isConfessionReaderOpen = false
+    private var readerDayIndex = 1
     private var currentGlowColor = Color.parseColor("#3B1016")
     private var glowAnimator: ValueAnimator? = null
 
@@ -73,7 +95,7 @@ class MainActivity : AppCompatActivity() {
     private val timeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             updateGreetingAndDate()
-            updateDailyConfession()
+            loadConfessionAsync()
         }
     }
 
@@ -90,14 +112,20 @@ class MainActivity : AppCompatActivity() {
 
         repo = AppRepository(this)
         lastFocusedDockIdx = repo.getLastFocusedDockIndex()
+        readerDayIndex = DailyConfessionProvider.getTodayDayIndex()
 
         ambientGlow = findViewById(R.id.ambientGlow)
         homeContent = findViewById(R.id.homeContent)
         allAppsOverlay = findViewById(R.id.allAppsOverlay)
+        confessionOverlay = findViewById(R.id.confessionOverlay)
+        confessionCard = findViewById(R.id.confessionCard)
         tvGreeting = findViewById(R.id.tvGreeting)
         tvDate = findViewById(R.id.tvDate)
         tvHeroTitle = findViewById(R.id.tvHeroTitle)
+        tvConfessionCategory = findViewById(R.id.tvConfessionCategory)
+        tvConfessionTitle = findViewById(R.id.tvConfessionTitle)
         tvDailyConfession = findViewById(R.id.tvDailyConfession)
+        tvConfessionRefs = findViewById(R.id.tvConfessionRefs)
         weatherBlock = findViewById(R.id.weatherBlock)
         tvWeatherPrimary = findViewById(R.id.tvWeatherPrimary)
         tvWeatherDetail = findViewById(R.id.tvWeatherDetail)
@@ -110,11 +138,25 @@ class MainActivity : AppCompatActivity() {
         dockHighlight = findViewById(R.id.dockHighlight)
         dockItemsRow = findViewById(R.id.dockItemsRow)
 
+        tvReaderCategory = findViewById(R.id.tvReaderCategory)
+        tvReaderDay = findViewById(R.id.tvReaderDay)
+        tvReaderTitle = findViewById(R.id.tvReaderTitle)
+        tvReaderDeclaration = findViewById(R.id.tvReaderDeclaration)
+        tvReaderScriptures = findViewById(R.id.tvReaderScriptures)
+        ourMannaBox = findViewById(R.id.ourMannaBox)
+        tvOurMannaHeader = findViewById(R.id.tvOurMannaHeader)
+        tvOurMannaText = findViewById(R.id.tvOurMannaText)
+        btnConfessionPrev = findViewById(R.id.btnConfessionPrev)
+        btnConfessionToday = findViewById(R.id.btnConfessionToday)
+        btnConfessionNext = findViewById(R.id.btnConfessionNext)
+        btnConfessionClose = findViewById(R.id.btnConfessionClose)
+
         applyAmbientGlow(currentGlowColor)
         setupTopPills()
+        setupConfessionCardAndReader()
         setupAppGrid()
         updateGreetingAndDate()
-        updateDailyConfession()
+        loadConfessionAsync()
         updateWifiStatus()
         loadWeatherAsync()
         reloadAppsAsync()
@@ -142,7 +184,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateGreetingAndDate()
-        updateDailyConfession()
+        loadConfessionAsync()
         updateWifiStatus()
         loadWeatherAsync()
     }
@@ -211,7 +253,7 @@ class MainActivity : AppCompatActivity() {
             }
             pill.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
-                    focusDockSlot(lastFocusedDockIdx)
+                    confessionCard.requestFocus()
                     true
                 } else false
             }
@@ -223,9 +265,150 @@ class MainActivity : AppCompatActivity() {
         pillSettings.setOnClickListener { openTvSettings() }
     }
 
+    private fun setupConfessionCardAndReader() {
+        confessionCard.setOnFocusChangeListener { v, hasFocus ->
+            val scale = if (hasFocus) 1.03f else 1.0f
+            v.animate().scaleX(scale).scaleY(scale).setDuration(140L).setInterpolator(interpolator).start()
+            v.elevation = if (hasFocus) 12f else 0f
+            if (hasFocus) hideDockHighlight()
+        }
+        confessionCard.setOnClickListener {
+            openConfessionReader(DailyConfessionProvider.getTodayDayIndex())
+        }
+        confessionCard.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+            when (keyCode) {
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    pillAllApps.requestFocus()
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    focusDockSlot(lastFocusedDockIdx)
+                    true
+                }
+                else -> false
+            }
+        }
+
+        val readerBtns = listOf(btnConfessionPrev, btnConfessionToday, btnConfessionNext, btnConfessionClose)
+        for ((idx, btn) in readerBtns.withIndex()) {
+            btn.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.06f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(130L).setInterpolator(interpolator).start()
+                btn.setTextColor(ContextCompat.getColor(this, if (hasFocus) R.color.text_dark else R.color.text_primary))
+            }
+            btn.setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> true // trap vertical focus inside reader
+                    KeyEvent.KEYCODE_DPAD_LEFT -> {
+                        if (idx > 0) readerBtns[idx - 1].requestFocus()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (idx < readerBtns.size - 1) readerBtns[idx + 1].requestFocus()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+
+        btnConfessionPrev.setOnClickListener {
+            readerDayIndex = if (readerDayIndex <= 1) 365 else readerDayIndex - 1
+            renderReaderDay(readerDayIndex)
+        }
+        btnConfessionToday.setOnClickListener {
+            readerDayIndex = DailyConfessionProvider.getTodayDayIndex()
+            renderReaderDay(readerDayIndex)
+        }
+        btnConfessionNext.setOnClickListener {
+            readerDayIndex = if (readerDayIndex >= 365) 1 else readerDayIndex + 1
+            renderReaderDay(readerDayIndex)
+        }
+        btnConfessionClose.setOnClickListener { closeConfessionReader() }
+    }
+
+    private fun loadConfessionAsync() {
+        ioExecutor.execute {
+            val today = DailyConfessionProvider.getTodayConfession(this)
+            val cachedVerse = DailyConfessionProvider.getCachedScripture(this)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (today != null) renderHomeConfession(today)
+                if (cachedVerse != null) renderOurMannaScripture(cachedVerse)
+            }
+            if (!DailyConfessionProvider.isScriptureFreshToday(this)) {
+                val freshVerse = DailyConfessionProvider.fetchOurMannaScripture(this)
+                if (freshVerse != null) {
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) renderOurMannaScripture(freshVerse)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun renderHomeConfession(entry: ConfessionEntry) {
+        tvConfessionCategory.text = "DAILY CONFESSION  ·  ${entry.category.uppercase(Locale.getDefault())}"
+        tvConfessionTitle.text = entry.title
+        tvDailyConfession.text = entry.declaration
+        tvConfessionRefs.text = entry.scriptures.joinToString("  ·  ")
+    }
+
+    private fun renderOurMannaScripture(verse: DailyScripture) {
+        ourMannaBox.visibility = View.VISIBLE
+        val verSuffix = if (verse.version.isNotBlank()) " (${verse.version})" else ""
+        tvOurMannaHeader.text = "DAILY SCRIPTURE  ·  ${verse.reference}$verSuffix"
+        tvOurMannaText.text = "\"${verse.text}\""
+    }
+
+    private fun openConfessionReader(dayIndex: Int) {
+        readerDayIndex = dayIndex
+        renderReaderDay(dayIndex)
+        isConfessionReaderOpen = true
+        // Strictly block background homeContent from ever receiving D-pad focus
+        homeContent.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        homeContent.visibility = View.INVISIBLE
+        confessionOverlay.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+        confessionOverlay.alpha = 0f
+        confessionOverlay.visibility = View.VISIBLE
+        confessionOverlay.animate().alpha(1f).setDuration(160L).setInterpolator(interpolator).start()
+        btnConfessionPrev.post { btnConfessionPrev.requestFocus() }
+    }
+
+    private fun renderReaderDay(dayIndex: Int) {
+        val entry = DailyConfessionProvider.getByDayIndex(this, dayIndex) ?: return
+        val isToday = dayIndex == DailyConfessionProvider.getTodayDayIndex()
+        tvReaderCategory.text = entry.category.uppercase(Locale.getDefault())
+        tvReaderDay.text = if (isToday) "Day ${entry.dayIndex} of 365  ·  Today" else "Day ${entry.dayIndex} of 365"
+        tvReaderTitle.text = entry.title
+        tvReaderDeclaration.text = entry.declaration
+        tvReaderScriptures.text = "Scriptures:  " + entry.scriptures.joinToString("  ·  ")
+    }
+
+    private fun closeConfessionReader() {
+        if (!isConfessionReaderOpen) return
+        isConfessionReaderOpen = false
+        confessionOverlay.animate()
+            .alpha(0f)
+            .setDuration(140L)
+            .withEndAction {
+                confessionOverlay.visibility = View.GONE
+                homeContent.visibility = View.VISIBLE
+                homeContent.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+                confessionCard.requestFocus()
+            }
+            .start()
+    }
+
     private fun openAllAppsDrawer() {
         if (isAllAppsOpen) return
         isAllAppsOpen = true
+        // Strictly block background homeContent from ever receiving D-pad focus
+        homeContent.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+        homeContent.visibility = View.INVISIBLE
+        allAppsOverlay.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
         allAppsOverlay.alpha = 0f
         allAppsOverlay.visibility = View.VISIBLE
         allAppsOverlay.animate().alpha(1f).setDuration(160L).setInterpolator(interpolator).start()
@@ -244,13 +427,11 @@ class MainActivity : AppCompatActivity() {
             .setDuration(140L)
             .withEndAction {
                 allAppsOverlay.visibility = View.GONE
+                homeContent.visibility = View.VISIBLE
+                homeContent.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
                 focusDockSlot(lastFocusedDockIdx)
             }
             .start()
-    }
-
-    private fun updateDailyConfession() {
-        tvDailyConfession.text = DailyConfessionProvider.getTodayConfession()
     }
 
     private fun loadWeatherAsync() {
@@ -284,8 +465,8 @@ class MainActivity : AppCompatActivity() {
             spanCount = spanCount,
             onAppClick = { launchApp(it) },
             onAppLongClick = { showPinToDockDialog(it) },
-            onMoveUpFromTopRow = { false },
-            onMoveDownFromBottomRow = { false }
+            onMoveUpFromTopRow = { true },
+            onMoveDownFromBottomRow = { true }
         )
         rvApps.adapter = gridAdapter
     }
@@ -392,7 +573,7 @@ class MainActivity : AppCompatActivity() {
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (keyCode) {
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        pillAllApps.requestFocus()
+                        if (index >= 2) confessionCard.requestFocus() else pillAllApps.requestFocus()
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
@@ -512,23 +693,77 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openTvSettings() {
-        val intent = Intent(Settings.ACTION_SETTINGS).apply {
-            setPackage("com.android.tv.settings")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val explicit = Intent().apply {
+            setClassName("com.android.tv.settings", "com.android.tv.settings.MainSettings")
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        runCatching { startActivity(intent) }.onFailure {
-            runCatching {
-                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        runCatching { startActivity(explicit) }.onFailure {
+            val fallback = Intent(Settings.ACTION_SETTINGS).apply {
+                setPackage("com.android.tv.settings")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            }
+            runCatching { startActivity(fallback) }.onFailure {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }
         }
     }
 
     private fun openWifiSettings() {
+        // Open main TV Settings cleanly so Back navigates properly within Settings
         val intent = Intent(Settings.ACTION_WIFI_SETTINGS).apply {
             setPackage("com.android.tv.settings")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         runCatching { startActivity(intent) }.onFailure { openTvSettings() }
+    }
+
+    private fun openLiveTv() {
+        val intent = Intent(Intent.ACTION_VIEW, android.media.tv.TvContract.Channels.CONTENT_URI).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { startActivity(intent) }.onFailure {
+            val fallback = packageManager.getLeanbackLaunchIntentForPackage("com.mediatek.wwtv.tvcenter")
+                ?: packageManager.getLaunchIntentForPackage("com.mediatek.wwtv.tvcenter")
+            if (fallback != null) {
+                runCatching { startActivity(fallback) }
+            }
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
+        when (keyCode) {
+            KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_MENU -> {
+                if (!isAllAppsOpen) {
+                    openTvSettings()
+                    return true
+                }
+            }
+            KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_TV -> {
+                openLiveTv()
+                return true
+            }
+            KeyEvent.KEYCODE_TV_INPUT -> {
+                showInputsDialog()
+                return true
+            }
+            KeyEvent.KEYCODE_ALL_APPS, KeyEvent.KEYCODE_APP_SWITCH -> {
+                openAllAppsDrawer()
+                return true
+            }
+            KeyEvent.KEYCODE_SEARCH, KeyEvent.KEYCODE_ASSIST, KeyEvent.KEYCODE_VOICE_ASSIST -> {
+                runCatching {
+                    startActivity(Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }.onFailure {
+                    runCatching {
+                        startActivity(Intent(Intent.ACTION_SEARCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+                return true
+            }
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun showInputsDialog() {
@@ -666,6 +901,10 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (isConfessionReaderOpen) {
+            closeConfessionReader()
+            return
+        }
         if (isAllAppsOpen) {
             closeAllAppsDrawer()
             return

@@ -1,51 +1,145 @@
 package com.infinix.auralauncher
 
+import android.content.Context
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+data class ConfessionEntry(
+    val dayIndex: Int,
+    val category: String,
+    val title: String,
+    val declaration: String,
+    val scriptures: List<String>
+)
+
+data class DailyScripture(
+    val text: String,
+    val reference: String,
+    val version: String
+)
 
 /**
- * Deterministic daily affirmation/confession generator focused on
- * long life & vitality, wisdom & wealth, and becoming a better human.
- * 100% offline, zero network overhead, automatically rotates every calendar day.
+ * Primary source: local bundled 365-day JSON database (assets/daily_confessions_365.json)
+ * so the feature works 100% offline with zero repeats across the 365-day cycle.
+ * Optional enhancement: retrieves a daily Scripture from the OurManna API, cached per
+ * calendar day in SharedPreferences with graceful offline fallback.
  */
 object DailyConfessionProvider {
 
-    private val confessions = listOf(
-        "I am blessed with long life, radiant health, abundant wealth, and a heart that lifts everyone around me.",
-        "Every day adds strength to my body, wisdom to my finances, and grace to my character.",
-        "I live long in peace and vitality; wealth flows to me through excellence, and my kindness leaves lasting light.",
-        "My mind is sharp, my body is renewed, my hands create lasting prosperity, and my words bring healing.",
-        "I walk in longevity, quiet confidence, growing abundance, and deep compassion for others.",
-        "Health anchors my years, discipline multiplies my wealth, and humility makes me a better human every day.",
-        "I attract meaningful opportunities, steward my wealth wisely, and treat every person with dignity and warmth.",
-        "My years are long and fruitful; my work creates real value, and my presence brings calm and encouragement.",
-        "I choose vitality over stress, generosity over greed, and patience over anger today.",
-        "Long life, sound health, financial freedom, and a noble spirit are my daily portion.",
-        "I grow wealthier in mind, resources, and relationships while staying grounded, honest, and kind.",
-        "My body thrives with energy, my decisions build generational wealth, and my empathy deepens every day.",
-        "I am grateful for breath, clarity, prosperity, and the chance to make someone else's day lighter.",
-        "Goodness, longevity, and abundance follow me because I act with integrity even when no one is watching.",
-        "I honor my health, master my craft, multiply my wealth ethically, and lead with love and courage.",
-        "Every sunrise brings fresh strength to my years, clarity to my goals, and warmth to my soul.",
-        "I am healthy, focused, financially expanding, and committed to leaving every room better than I found it.",
-        "Peace guards my heart, wisdom guides my wealth, and longevity crowns my days with joy.",
-        "I speak life over my health, attract enduring prosperity, and practice patience, listening, and gratitude.",
-        "My life is long, my resources overflow for good, and my character grows stronger and gentler each day.",
-        "I build lasting wealth with calm focus, protect my health with wise habits, and serve humanity with joy.",
-        "I am resilient in body, abundant in provision, and intentional about becoming a wiser, kinder human.",
-        "Vitality flows through me, smart opportunities find me, and my actions reflect integrity and generosity.",
-        "I enjoy long, vibrant years surrounded by peace, financial security, and people who feel valued by me.",
-        "Today I invest in my longevity, grow my prosperity with purpose, and choose understanding over judgment.",
-        "My health is strong, my wealth is steady and growing, and my compassion turns ordinary moments into grace.",
-        "I welcome long life, sharp wisdom, ethical abundance, and the discipline to keep improving myself.",
-        "Every step I take builds a healthier body, a richer future, and a more generous, trustworthy heart.",
-        "I live with gratitude, thrive in good health, prosper in every worthy endeavor, and uplift my community.",
-        "My days are numbered in peace and longevity; my work bears abundant fruit, and my spirit stays humble and kind."
-    )
+    private const val ASSET_FILE = "daily_confessions_365.json"
+    private const val PREFS = "aura_ourmanna_cache"
+    private const val KEY_DATE = "verse_date"
+    private const val KEY_TEXT = "verse_text"
+    private const val KEY_REF = "verse_ref"
+    private const val KEY_VER = "verse_ver"
+    private const val OURMANNA_URL = "https://beta.ourmanna.com/api/v1/get?format=json&order=daily"
 
-    fun getTodayConfession(offsetDays: Int = 0): String {
-        val cal = Calendar.getInstance()
-        val seed = cal.get(Calendar.YEAR) * 366 + cal.get(Calendar.DAY_OF_YEAR) + offsetDays
-        val idx = ((seed % confessions.size) + confessions.size) % confessions.size
-        return confessions[idx]
+    @Volatile
+    private var cachedList: List<ConfessionEntry>? = null
+
+    fun loadAll(context: Context): List<ConfessionEntry> {
+        cachedList?.let { return it }
+        val parsed = runCatching {
+            val raw = context.assets.open(ASSET_FILE).bufferedReader().use { it.readText() }
+            val root = JSONObject(raw)
+            val arr = root.getJSONArray("confessions")
+            val list = ArrayList<ConfessionEntry>(arr.length())
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val refsArr = obj.getJSONArray("scriptures")
+                val refs = ArrayList<String>(refsArr.length())
+                for (r in 0 until refsArr.length()) {
+                    refs.add(refsArr.getString(r))
+                }
+                list.add(
+                    ConfessionEntry(
+                        dayIndex = obj.getInt("dayIndex"),
+                        category = obj.getString("category"),
+                        title = obj.getString("title"),
+                        declaration = obj.getString("declaration"),
+                        scriptures = refs
+                    )
+                )
+            }
+            list
+        }.getOrDefault(emptyList())
+
+        if (parsed.isNotEmpty()) {
+            cachedList = parsed
+        }
+        return parsed
+    }
+
+    fun getTodayDayIndex(): Int {
+        val doy = Calendar.getInstance().get(Calendar.DAY_OF_YEAR)
+        return ((doy - 1) % 365) + 1
+    }
+
+    fun getByDayIndex(context: Context, dayIndex: Int): ConfessionEntry? {
+        val all = loadAll(context)
+        if (all.isEmpty()) return null
+        val wrapped = ((dayIndex - 1) % all.size + all.size) % all.size
+        return all[wrapped]
+    }
+
+    fun getTodayConfession(context: Context): ConfessionEntry? =
+        getByDayIndex(context, getTodayDayIndex())
+
+    private fun todayKey(): String =
+        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    fun getCachedScripture(context: Context): DailyScripture? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val text = prefs.getString(KEY_TEXT, null)?.takeIf { it.isNotBlank() } ?: return null
+        val ref = prefs.getString(KEY_REF, "") ?: ""
+        val ver = prefs.getString(KEY_VER, "") ?: ""
+        return DailyScripture(text, ref, ver)
+    }
+
+    fun isScriptureFreshToday(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return prefs.getString(KEY_DATE, null) == todayKey() &&
+            !prefs.getString(KEY_TEXT, null).isNullOrBlank()
+    }
+
+    /** Optional daily Scripture from OurManna API (call off main thread). */
+    fun fetchOurMannaScripture(context: Context): DailyScripture? {
+        return runCatching {
+            val conn = (URL(OURMANNA_URL).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", "AuraHomeTV/1.0")
+            }
+            val raw = try {
+                if (conn.responseCode !in 200..299) return null
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+
+            val details = JSONObject(raw)
+                .optJSONObject("verse")
+                ?.optJSONObject("details")
+                ?: return null
+            val text = details.optString("text", "").trim()
+            val ref = details.optString("reference", "").trim()
+            val ver = details.optString("version", "").trim()
+            if (text.isEmpty() || ref.isEmpty()) return null
+
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_DATE, todayKey())
+                .putString(KEY_TEXT, text)
+                .putString(KEY_REF, ref)
+                .putString(KEY_VER, ver)
+                .apply()
+
+            DailyScripture(text, ref, ver)
+        }.getOrNull()
     }
 }

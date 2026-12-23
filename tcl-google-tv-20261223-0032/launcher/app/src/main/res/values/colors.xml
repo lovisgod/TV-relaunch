@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_oled">#050508</color>
+    <color name="bg_ambient_top">#141826</color>
+    <color name="text_primary">#F5F5F7</color>
+    <color name="text_secondary">#99FFFFFF</color>
+    <color name="text_muted">#5CFFFFFF</color>
+    <color name="text_dark">#0D0D12</color>
+    <color name="glass_fill">#18FFFFFF</color>
+    <color name="glass_stroke">#2CFFFFFF</color>
+    <color name="glass_focused_fill">#F2F5F7FF</color>
+    <color name="tile_surface">#161822</color>
+    <color name="tile_stroke">#24FFFFFF</color>
+    <color name="tile_stroke_focused">#F0FFFFFF</color>
+    <color name="dock_surface">#1CFFFFFF</color>
+    <color name="dock_stroke">#30FFFFFF</color>
+    <color name="dock_highlight_fill">#34FFFFFF</color>
+    <color name="dock_highlight_stroke">#CCFFFFFF</color>
+</resources>
