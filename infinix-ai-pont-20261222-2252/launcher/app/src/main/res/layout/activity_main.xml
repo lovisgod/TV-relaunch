@@ -270,7 +270,7 @@
             </LinearLayout>
         </RelativeLayout>
 
-        <!-- CINEMATIC HERO STAGE: Focused App Title (left) + Focusable Daily Confession Card (right) -->
+        <!-- CINEMATIC HERO STAGE: Focused App Title + Now Playing (left) | Daily Confession Card (right) -->
         <LinearLayout
             android:id="@+id/heroStage"
             android:layout_width="match_parent"
@@ -282,16 +282,120 @@
             android:orientation="horizontal"
             android:paddingBottom="22dp">
 
-            <TextView
-                android:id="@+id/tvHeroTitle"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/outfit_semibold"
-                android:letterSpacing="-0.02"
-                android:text="Netflix"
-                android:textColor="@color/text_primary"
-                android:textSize="40sp" />
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical">
+
+                <!-- NOW PLAYING MUSIC WIDGET (visible ONLY while Spotify or YouTube Music is playing) -->
+                <LinearLayout
+                    android:id="@+id/nowPlayingBar"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="16dp"
+                    android:background="@drawable/bg_dock_container"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingTop="8dp"
+                    android:paddingEnd="12dp"
+                    android:paddingBottom="8dp"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/ivMusicArt"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:background="#22FFFFFF"
+                        android:padding="7dp"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_music_note" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="10dp"
+                        android:layout_marginEnd="14dp"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvMusicTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/outfit_semibold"
+                            android:maxWidth="165dp"
+                            android:singleLine="true"
+                            android:text="Now Playing"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvMusicSubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:fontFamily="@font/outfit_regular"
+                            android:maxWidth="165dp"
+                            android:singleLine="true"
+                            android:text="Spotify"
+                            android:textColor="#99FFFFFF"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <ImageView
+                        android:id="@+id/btnMusicPrev"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_circle_btn_selector"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:nextFocusRight="@+id/btnMusicPause"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_prev" />
+
+                    <ImageView
+                        android:id="@+id/btnMusicPause"
+                        android:layout_width="34dp"
+                        android:layout_height="34dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_circle_btn_selector"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:nextFocusLeft="@+id/btnMusicPrev"
+                        android:nextFocusRight="@+id/btnMusicNext"
+                        android:padding="8dp"
+                        android:src="@drawable/ic_pause" />
+
+                    <ImageView
+                        android:id="@+id/btnMusicNext"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="6dp"
+                        android:background="@drawable/bg_circle_btn_selector"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:nextFocusLeft="@+id/btnMusicPause"
+                        android:nextFocusRight="@+id/confessionCard"
+                        android:padding="7dp"
+                        android:src="@drawable/ic_next" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvHeroTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/outfit_semibold"
+                    android:letterSpacing="-0.02"
+                    android:text="Netflix"
+                    android:textColor="@color/text_primary"
+                    android:textSize="40sp" />
+            </LinearLayout>
 
             <!-- Focusable Daily Confession Card (Click/OK opens full-screen reader & browser) -->
             <LinearLayout

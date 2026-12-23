@@ -37,3 +37,6 @@ adb -s "$DEV" shell cmd package set-home-activity com.google.android.apps.tv.lau
 # Disable Aura Remote Keys AccessibilityService if enabled
 adb -s "$DEV" shell settings delete secure enabled_accessibility_services
 adb -s "$DEV" shell settings put secure accessibility_enabled 0
+
+# Revoke Aura Now Playing NotificationListenerService if granted
+adb -s "$DEV" shell cmd notification disallow_listener com.infinix.auralauncher/com.infinix.auralauncher.AuraMediaListenerService || true

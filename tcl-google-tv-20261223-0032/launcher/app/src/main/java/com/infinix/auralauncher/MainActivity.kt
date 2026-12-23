@@ -3,12 +3,17 @@ package com.infinix.auralauncher
 import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
@@ -77,6 +82,28 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnConfessionToday: TextView
     private lateinit var btnConfessionNext: TextView
     private lateinit var btnConfessionClose: TextView
+
+    // Now Playing widget views (Spotify / YouTube Music)
+    private lateinit var nowPlayingBar: View
+    private lateinit var ivMusicArt: ImageView
+    private lateinit var tvMusicTitle: TextView
+    private lateinit var tvMusicSubtitle: TextView
+    private lateinit var btnMusicPrev: ImageView
+    private lateinit var btnMusicPause: ImageView
+    private lateinit var btnMusicNext: ImageView
+
+    private var mediaSessionManager: MediaSessionManager? = null
+    private var activeMusicController: MediaController? = null
+    private val trackedControllers = ArrayList<Pair<MediaController, MediaController.Callback>>()
+
+    private val allowedMusicPackages = setOf(
+        "com.spotify.tv.android",
+        "com.google.android.youtube.tvmusic"
+    )
+
+    private val sessionsChangedListener = MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
+        runOnUiThread { attachMediaControllers(controllers ?: emptyList()) }
+    }
 
     private val dockViews = ArrayList<View>()
     private var allApps: List<AppEntry> = emptyList()
@@ -151,8 +178,17 @@ class MainActivity : AppCompatActivity() {
         btnConfessionNext = findViewById(R.id.btnConfessionNext)
         btnConfessionClose = findViewById(R.id.btnConfessionClose)
 
+        nowPlayingBar = findViewById(R.id.nowPlayingBar)
+        ivMusicArt = findViewById(R.id.ivMusicArt)
+        tvMusicTitle = findViewById(R.id.tvMusicTitle)
+        tvMusicSubtitle = findViewById(R.id.tvMusicSubtitle)
+        btnMusicPrev = findViewById(R.id.btnMusicPrev)
+        btnMusicPause = findViewById(R.id.btnMusicPause)
+        btnMusicNext = findViewById(R.id.btnMusicNext)
+
         applyAmbientGlow(currentGlowColor)
         setupTopPills()
+        setupNowPlayingWidget()
         setupConfessionCardAndReader()
         setupAppGrid()
         updateGreetingAndDate()
@@ -179,6 +215,7 @@ class MainActivity : AppCompatActivity() {
             addDataScheme("package")
         }
         registerReceiver(packageReceiver, pkgFilter)
+        startObservingMediaSessions()
     }
 
     override fun onResume() {
@@ -187,12 +224,14 @@ class MainActivity : AppCompatActivity() {
         loadConfessionAsync()
         updateWifiStatus()
         loadWeatherAsync()
+        refreshMediaSessionsOnce()
     }
 
     override fun onStop() {
         super.onStop()
         runCatching { unregisterReceiver(timeReceiver) }
         runCatching { unregisterReceiver(packageReceiver) }
+        stopObservingMediaSessions()
     }
 
     override fun onDestroy() {
@@ -263,6 +302,150 @@ class MainActivity : AppCompatActivity() {
         pillInputs.setOnClickListener { showInputsDialog() }
         pillWifi.setOnClickListener { openWifiSettings() }
         pillSettings.setOnClickListener { openTvSettings() }
+    }
+
+    private fun setupNowPlayingWidget() {
+        val radiusPx = resources.displayMetrics.density * 8f
+        ivMusicArt.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: Outline) {
+                outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+            }
+        }
+        ivMusicArt.clipToOutline = true
+
+        val btns = listOf(btnMusicPrev, btnMusicPause, btnMusicNext)
+        for (btn in btns) {
+            btn.setOnFocusChangeListener { v, hasFocus ->
+                val scale = if (hasFocus) 1.12f else 1.0f
+                v.animate().scaleX(scale).scaleY(scale).setDuration(130L).setInterpolator(interpolator).start()
+                val fg = ContextCompat.getColor(this, if (hasFocus) R.color.text_dark else R.color.text_primary)
+                btn.setColorFilter(fg)
+                if (hasFocus) hideDockHighlight()
+            }
+            btn.setOnKeyListener { _, keyCode, event ->
+                if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                when (keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> {
+                        pillAllApps.requestFocus()
+                        true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> {
+                        focusDockSlot(lastFocusedDockIdx)
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
+
+        btnMusicPrev.setOnClickListener { activeMusicController?.transportControls?.skipToPrevious() }
+        btnMusicPause.setOnClickListener { activeMusicController?.transportControls?.pause() }
+        btnMusicNext.setOnClickListener { activeMusicController?.transportControls?.skipToNext() }
+    }
+
+    private fun startObservingMediaSessions() {
+        val mgr = getSystemService(Context.MEDIA_SESSION_SERVICE) as? MediaSessionManager ?: return
+        mediaSessionManager = mgr
+        val listenerComponent = ComponentName(this, AuraMediaListenerService::class.java)
+        runCatching {
+            mgr.addOnActiveSessionsChangedListener(sessionsChangedListener, listenerComponent)
+            attachMediaControllers(mgr.getActiveSessions(listenerComponent))
+        }.onFailure {
+            nowPlayingBar.visibility = View.GONE
+        }
+    }
+
+    private fun refreshMediaSessionsOnce() {
+        val mgr = mediaSessionManager ?: return
+        val listenerComponent = ComponentName(this, AuraMediaListenerService::class.java)
+        runCatching {
+            attachMediaControllers(mgr.getActiveSessions(listenerComponent))
+        }
+    }
+
+    private fun stopObservingMediaSessions() {
+        runCatching { mediaSessionManager?.removeOnActiveSessionsChangedListener(sessionsChangedListener) }
+        for ((controller, cb) in trackedControllers) {
+            runCatching { controller.unregisterCallback(cb) }
+        }
+        trackedControllers.clear()
+        activeMusicController = null
+    }
+
+    private fun attachMediaControllers(controllers: List<MediaController>) {
+        for ((controller, cb) in trackedControllers) {
+            runCatching { controller.unregisterCallback(cb) }
+        }
+        trackedControllers.clear()
+
+        for (controller in controllers) {
+            if (controller.packageName !in allowedMusicPackages) continue
+            val cb = object : MediaController.Callback() {
+                override fun onPlaybackStateChanged(state: PlaybackState?) {
+                    runOnUiThread { updateNowPlayingUi() }
+                }
+                override fun onMetadataChanged(metadata: MediaMetadata?) {
+                    runOnUiThread { updateNowPlayingUi() }
+                }
+            }
+            runCatching {
+                controller.registerCallback(cb)
+                trackedControllers.add(controller to cb)
+            }
+        }
+        updateNowPlayingUi()
+    }
+
+    private fun updateNowPlayingUi() {
+        // Show ONLY when Spotify or YouTube Music is actively playing (or buffering)
+        val playing = trackedControllers.map { it.first }.firstOrNull { ctrl ->
+            val st = ctrl.playbackState?.state
+            st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING
+        }
+
+        activeMusicController = playing
+        if (playing == null) {
+            if (nowPlayingBar.visibility == View.VISIBLE) {
+                val hadFocus = nowPlayingBar.hasFocus()
+                nowPlayingBar.visibility = View.GONE
+                if (hadFocus && !isAllAppsOpen && !isConfessionReaderOpen) {
+                    focusDockSlot(lastFocusedDockIdx)
+                }
+            }
+            return
+        }
+
+        val meta = playing.metadata
+        val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+            ?: "Playing Music"
+        val artist = meta?.getString(MediaMetadata.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }
+            ?: meta?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)?.takeIf { it.isNotBlank() }
+            ?: ""
+        val appLabel = when (playing.packageName) {
+            "com.spotify.tv.android" -> "Spotify"
+            "com.google.android.youtube.tvmusic" -> "YouTube Music"
+            else -> "Music"
+        }
+
+        tvMusicTitle.text = title
+        tvMusicSubtitle.text = if (artist.isNotEmpty()) "$artist  ·  $appLabel" else appLabel
+
+        val art = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+            ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        if (art != null) {
+            ivMusicArt.setPadding(0, 0, 0, 0)
+            ivMusicArt.setImageBitmap(art)
+        } else {
+            val pad = (7 * resources.displayMetrics.density).toInt()
+            ivMusicArt.setPadding(pad, pad, pad, pad)
+            ivMusicArt.setImageResource(R.drawable.ic_music_note)
+        }
+
+        if (nowPlayingBar.visibility != View.VISIBLE) {
+            nowPlayingBar.alpha = 0f
+            nowPlayingBar.visibility = View.VISIBLE
+            nowPlayingBar.animate().alpha(1f).setDuration(180L).start()
+        }
     }
 
     private fun setupConfessionCardAndReader() {
@@ -573,7 +756,13 @@ class MainActivity : AppCompatActivity() {
                 if (event.action != KeyEvent.ACTION_DOWN) return@setOnKeyListener false
                 when (keyCode) {
                     KeyEvent.KEYCODE_DPAD_UP -> {
-                        if (index >= 2) confessionCard.requestFocus() else pillAllApps.requestFocus()
+                        if (index >= 2) {
+                            confessionCard.requestFocus()
+                        } else if (nowPlayingBar.visibility == View.VISIBLE) {
+                            btnMusicPause.requestFocus()
+                        } else {
+                            pillAllApps.requestFocus()
+                        }
                         true
                     }
                     KeyEvent.KEYCODE_DPAD_DOWN -> {
@@ -734,7 +923,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
-            KeyEvent.KEYCODE_SETTINGS -> {
+            KeyEvent.KEYCODE_SETTINGS, KeyEvent.KEYCODE_NOTIFICATION -> {
                 if (!isAllAppsOpen) {
                     openTvSettings()
                     return true
