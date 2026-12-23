@@ -18,6 +18,9 @@ adb -s "$DEV" get-state >/dev/null
 echo "Installing $APK..."
 adb -s "$DEV" install -r "$APK"
 
+echo "Enabling Now Playing media listener..."
+adb -s "$DEV" shell cmd notification allow_listener com.infinix.auralauncher/com.infinix.auralauncher.AuraMediaListenerService || true
+
 echo "Verifying HOME handlers..."
 adb -s "$DEV" shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME | grep -E "name=|packageName="
 
